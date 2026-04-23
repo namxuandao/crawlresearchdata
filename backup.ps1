@@ -1,4 +1,4 @@
-﻿param(
+param(
   [string]$RemoteUrl = "",
   [string]$Branch = "main",
   [string]$Message = ""
