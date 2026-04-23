@@ -80,16 +80,16 @@ if ([string]::IsNullOrWhiteSpace(($status -join ""))) {
 }
 
 $originExists = $false
-Invoke-Git -Args @("remote", "get-url", "origin") -AllowFail | Out-Null
-if ($LASTEXITCODE -eq 0) {
+$originUrl = (git remote get-url origin 2>$null)
+if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($originUrl)) {
   $originExists = $true
 }
 
 if ($originExists) {
   Invoke-Git -Args @("branch", "-M", $Branch) | Out-Null
 
-  Invoke-Git -Args @("rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}") -AllowFail | Out-Null
-  if ($LASTEXITCODE -eq 0) {
+  $upstream = (git rev-parse --abbrev-ref --symbolic-full-name "@{u}" 2>$null)
+  if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($upstream)) {
     Invoke-Git -Args @("push") | Out-Null
   } else {
     Invoke-Git -Args @("push", "-u", "origin", $Branch) | Out-Null
