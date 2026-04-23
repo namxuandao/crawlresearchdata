@@ -1,0 +1,109 @@
+MÔ TẢ LUỒNG CHẠY WORKFLOW RESEARCH
+(Tài liệu gửi khách xác nhận logic vận hành)
+1. Mục tiêu tài liệu
+Tài liệu này mô tả các luồng chạy chính của toàn bộ workflow research nhằm giúp khách hàng xác nhận lại logic vận hành trước khi triển khai bot và chuẩn hóa dữ liệu trên Google Sheets.
+• Làm rõ mỗi tab dùng để làm gì.
+• Làm rõ điều kiện chuyển tab và kết quả đầu ra của từng luồng.
+• Thống nhất ranh giới giữa phần bot tự động xử lý và phần người dùng duyệt tay.
+2. Tổng quan logic vận hành
+Toàn bộ hệ thống được chia thành hai nhóm workflow chính:
+• Nhóm workflow research tổng: dùng để tiếp nhận dự án gốc, mở rộng advertiser mới, xử lý thiếu field, chốt win và quản lý case tiềm năng.
+• Nhóm workflow Forex: dùng để research brand Forex theo cơ chế chấm điểm riêng, sau đó phân sang nhóm win Forex hoặc Forex tiềm năng để dựng campaign và biến thể quảng cáo.
+Tư duy vận hành chung của toàn bộ hệ thống là: nhận dữ liệu đầu vào → làm giàu dữ liệu từ nhiều nguồn → đánh giá → phân luồng → tạo đầu ra phục vụ triển khai hoặc theo dõi tiếp.
+3. Nhóm workflow research tổng
+3.1. Luồng TAB_1_RESEARCH_DU_AN_GOC
+Bot nhận dữ liệu từ sheet nguồn và tự động điền các thông tin nền như Case_ID, ngày check, brand name, network, brand keyword, link project và các thông tin affiliate đã có sẵn.
+Sau khi khởi tạo dữ liệu, bot chạy lần lượt ba cụm research chính gồm: Trang minh bạch Google, Similarweb và Keyword Planner.
+Riêng với Similarweb, sau khi thu thập xong các field cần thiết, bot tiếp tục quét toàn bộ các trường và page còn lại trong Similarweb để tạo cột đánh giá tổng quan. Phần đánh giá này được AI tự tổng hợp dựa trên toàn bộ tín hiệu bổ sung ngoài các dữ liệu đã bóc tách, nhằm đưa ra nhận định chung đầy đủ hơn về case.
+Kết thúc bước research, bot tự tổng hợp dữ liệu, viết nhận xét trực quan, kiểm tra thiếu field quan trọng và xác định hướng đi tiếp theo của case.
+Điều kiện hoặc kết quả phân luồng:
+• Nếu thiếu field quan trọng: đẩy sang Research_Field_Thieu.
+• Nếu đủ dữ liệu và đủ điều kiện tiềm năng: đẩy sang TAB_4_S_TIEM_NANG.
+• Nếu đủ dữ liệu và đủ điều kiện win: đẩy sang TAB_3_DU_AN_WIN_SE_LEN.
+• Nếu không đạt điều kiện: loại.
+3.2. Luồng TAB_2_RESEARCH_NHA_QUANG_CAO_MOI
+Tab này nhận case được mở rộng từ TAB 3 hoặc TAB 4, tức là từ các dự án đã tốt hoặc đáng theo dõi để tìm thêm advertiser, project hoặc ads liên quan.
+Bot ghi nhận thông tin dự án nguồn, advertiser nguồn, dự án mới, advertiser mới, link project mới, link advertiser mới và link ads phát hiện được.
+Sau đó bot tiếp tục chạy lại ba cụm research chính tương tự Tab 1: Trang minh bạch Google, Similarweb và Keyword Planner.
+Tương tự Tab 1, ở bước Similarweb bot không chỉ lấy các field chính mà còn crawl toàn bộ các trường và page còn lại để AI viết cột đánh giá tổng quan. Mục tiêu là tận dụng thêm các tín hiệu ngữ cảnh trong Similarweb để kết luận chính xác hơn về advertiser, project hoặc ads đang được follow.
+Ngoài ra, tab này có thêm bước Field Focus để bot cố gắng tìm landing page, affiliate page, network, link đăng ký affiliate program, commission, cookie days, ngày pay và min pay.
+Điều kiện hoặc kết quả phân luồng:
+• Nếu thiếu field quan trọng: đẩy sang Research_Field_Thieu.
+• Nếu đủ dữ liệu và đạt tiềm năng: đẩy sang TAB_4_S_TIEM_NANG.
+• Nếu đủ dữ liệu và đạt win mạnh: đẩy sang TAB_3_DU_AN_WIN_SE_LEN.
+• Nếu không đạt: loại.
+3.3. Luồng Research_Field_Thieu
+Tab này là khu vực xử lý các case đang thiếu field quan trọng. Dữ liệu được tự động nhận từ Tab 1 hoặc Tab 2 khi bot phát hiện case chưa đủ thông tin để đánh giá chính xác.
+Bot tạo email theo mẫu để hỏi bổ sung các trường như commission, minimum payout, payment period, cookie days và các field còn thiếu khác.
+Khi có phản hồi email, bot đọc và parse nội dung để trích xuất network, contact email, commission rate, cookie days, payment period, min payout và cập nhật lại trạng thái thiếu field.
+Nếu case đã đủ dữ liệu, bot backfill ngược về tab nguồn để hoàn thiện hồ sơ case ban đầu.
+Điều kiện hoặc kết quả phân luồng:
+• Sau khi backfill xong: nếu đủ điều kiện win thì đẩy sang TAB_3_DU_AN_WIN_SE_LEN.
+• Nếu đủ điều kiện tiềm năng thì đẩy sang TAB_4_S_TIEM_NANG.
+• Nếu vẫn thiếu thì tiếp tục giữ tại Research_Field_Thieu.
+• Nếu đủ dữ liệu nhưng không đạt yêu cầu thì loại.
+3.4. Luồng TAB_3_DU_AN_WIN_SE_LEN
+Tab này chỉ nhận case đã đủ mạnh hoặc đã được xác nhận là win từ Tab 1 hoặc Tab 2.
+Tất cả dữ liệu research của case nguồn sẽ được mapping sang tab này, không cần scrape lại nếu dữ liệu đã đầy đủ.
+Bot kiểm tra lại điều kiện win, viết lý do win ngắn gọn và nêu rõ các điểm mạnh như ads chạy bền, đã qua ngày pay, traffic tăng trưởng, keyword volume tăng và khả năng scale của brand hoặc advertiser.
+Sau đó người dùng sẽ duyệt tay việc có lên camp hay không và có cần loop về Tab 2 để follow thêm advertiser hoặc project liên quan hay không.
+Điều kiện hoặc kết quả phân luồng:
+• Case được giữ tại tab này như nhóm dự án win đã sẵn sàng cho quyết định kinh doanh.
+• Bot tiếp tục ghi nhận thời điểm cập nhật cuối cùng để phục vụ quản lý nội bộ.
+3.5. Luồng TAB_4_S_TIEM_NANG
+Tab này nhận case từ Tab 1 hoặc Tab 2 khi case có tín hiệu tốt nhưng chưa đủ mạnh để vào nhóm win ngay.
+Bot đọc lại dữ liệu research của case nguồn, đánh giá các tín hiệu như ads mới chạy hoặc chưa đủ độ bền, traffic tốt, volume hoặc CPC tăng, geo mở rộng, demand hình thành rõ nhưng chưa đủ mạnh tuyệt đối.
+Bot viết lý do tiềm năng, nêu rõ điểm sáng của case, lý do chưa lên mức win và hướng follow thêm.
+Sau đó người dùng có thể duyệt tay việc test camp sớm hoặc duyệt loop về Tab 2 nếu muốn follow sâu hơn advertiser, clone hoặc biến thể liên quan.
+Điều kiện hoặc kết quả phân luồng:
+• Case được giữ ở tab này để quản lý riêng trong nhóm watchlist có giá trị.
+• Bot ghi nhận thời điểm cập nhật cuối cùng để phục vụ theo dõi.
+3.6. Luồng THEO_DÕI_ĐỐI_THỦ_ĐÃ_RESEARCH_Ở_TAB_1_VÀ_TAB_2
+Tab này nhận lại các đối thủ, NQC hoặc BQC đã được research ở Tab 1 và Tab 2 để tiếp tục theo dõi trên cùng dòng dữ liệu tương ứng. Mục tiêu của luồng là cập nhật trạng thái dự án và làm mới bức tranh vận hành của từng case mà không tách thành một hồ sơ mới riêng.
+Bot kiểm tra xem các NQC hoặc BQC đó còn đang chạy hay không; nếu còn chạy thì đã chạy bao nhiêu ngày, đã qua ngày pay chưa, hay có xuất hiện trường hợp đang chạy nhưng tắt đột ngột. Kết quả theo dõi được dùng để cập nhật lại trạng thái thực tế của advertiser và dự án tại thời điểm check.
+Toàn bộ phần đánh giá, ghi chú, nhận diện bất thường và đề xuất hướng xử lý trong luồng này đều do AI tự tổng hợp từ dữ liệu quan sát mới, lịch sử case và các tín hiệu đã thu thập được trước đó.
+Các cột được bot cập nhật trực tiếp vào cùng dòng của NQC hoặc BQC tương ứng gồm: Ngày check, Start_Run, Last_Seen, Số ngày quan sát, Trạng thái Advertiser, Qua Pay?, Tín hiệu bất thường, Thiếu field quan trọng?, Next_Tab, Marker nội bộ Chuột và Ghi chú bot.
+Điều kiện hoặc kết quả phân luồng:
+• Bot cập nhật trực tiếp trạng thái trên cùng dòng của NQC hoặc BQC tương ứng, không tạo case trùng mới.
+• Trạng thái dự án được làm mới theo dữ liệu theo dõi gần nhất và AI tự đề xuất Next_Tab phù hợp với tín hiệu hiện tại.
+• Nếu phát hiện advertiser dừng chạy đột ngột, chưa qua pay hoặc có tín hiệu bất thường, bot ghi rõ cảnh báo để người dùng follow tiếp.
+• Nếu phát hiện thiếu field quan trọng trong quá trình theo dõi, bot đánh dấu lại để phục vụ bước xử lý bổ sung dữ liệu.
+4. Nhóm workflow Forex
+Nhóm workflow Forex là một nhánh vận hành riêng, dùng để research các brand Forex theo mô hình chấm điểm và routing độc lập với workflow research tổng.
+4.1. Luồng TAB Research Forex
+Đây là tab research gốc dành riêng cho nhóm Forex. Dữ liệu đầu vào có thể đến từ network hoặc user input.
+Bot chuẩn hóa dữ liệu đầu vào bằng cách ghi ngày research, giữ nguyên network, lấy domain dự án và clean ra một từ khóa brand duy nhất từ domain. Ví dụ: puprime.com sẽ được chuẩn hóa thành puprime.
+Sau khi chuẩn hóa xong, bot chạy bốn khối kiểm tra chính.
+Khối 1: Trang minh bạch Google để xác định advertiser phù hợp, quét ads đang hoặc từng chạy, đọc thời gian chạy, pattern quảng cáo, quốc gia đang chạy và các tín hiệu bất thường.
+Khối 2: Similarweb để đọc traffic tổng, traffic theo tháng, quality traffic, geography, search context, competitor, top keyword và xu hướng tăng giảm.
+Khối 3: Keyword Planner để chỉ research đúng một keyword brand duy nhất, lấy search volume, biến động 3 tháng, biến động theo năm và CPC đầu trang.
+Khối 4: Google Trends và validation nguồn ngoài để đọc website chính, landing page, review, cộng đồng và nguồn tham khảo bổ trợ nhằm đánh giá trust, offer, LP và risk thị trường.
+Cuối cùng bot tổng hợp theo trọng số chấm điểm: Keyword Planner 45%, Similarweb 45%, nguồn khác 10%. Từ đó bot viết kết luận, tính điểm và xác định Next_Tab.
+Kết quả vận hành:
+• Điểm từ 80 đến 100: GO mạnh → routing sang win forex.
+• Điểm từ 50 đến 79: GO có điều kiện → routing sang forex tiềm năng.
+• Điểm dưới 50: NO GO → loại hoặc chỉ giữ để tham khảo.
+4.2. Luồng TAB WIN FOREX
+Tab này chỉ nhận case khi Research Forex kết luận Next_Tab = win forex.
+Ngay khi nhận case, bot mapping dữ liệu nền gồm nguồn, domain dự án, tên brand và điểm từ tab Research Forex sang tab win Forex.
+Sau đó hệ thống khởi tạo campaign data với trạng thái mặc định là GO và tự ghi ngày vào để xác nhận case đã pass research và chuyển sang trạng thái triển khai.
+Tiếp theo bot hoặc người dùng hỗ trợ xác định chiến lược win, gồm lý do win và ghi chú compliance. Phần này tập trung vào các yếu tố như keyword mạnh, traffic tốt, ads đang chạy, policy Google Ads, hạn chế geo và risk brand.
+Ở bước Campaign Asset, bot đọc file DOCX campaign để trích xuất angle chính, USP hoặc offer và pain point chính làm nguyên liệu generate ads.
+Cuối cùng bot tự sinh 5 biến thể ads bằng tiếng Anh, mỗi biến thể gồm tiêu đề và mô tả. Các biến thể phải đi theo các angle khác nhau nhưng vẫn bám brand keyword, nêu rõ benefit và có CTA mạnh.
+4.3. Luồng TAB FOREX TIỀM NĂNG
+Tab này chỉ nhận case khi Research Forex kết luận Next_Tab = forex tiềm năng và case có điểm trên 50.
+Tab hoạt động độc lập, không đẩy sang win forex. Nói cách khác, đây là khu vực giữ riêng các case có tín hiệu tốt nhưng chưa đủ mạnh để kết luận GO mạnh.
+Bot đọc lại toàn bộ dữ liệu từ Research Forex gồm ads signal từ Google Transparency, traffic và geography từ Similarweb, demand và CPC từ Keyword Planner, cùng validation từ Trends, review và nguồn ngoài.
+Sau đó bot tự xác nhận case này có tiềm năng nhưng chưa đủ mạnh tuyệt đối để vào nhóm GO mạnh.
+Bot viết Lý do tiềm năng một cách cụ thể, nêu rõ các pattern như traffic tăng liên tục, volume brand tăng, có nhiều advertiser chạy ads, geography mở rộng, CPC có giá trị, trust chấp nhận được nhưng overall strength chưa đủ mạnh.
+Tiếp theo bot tự tạo một bộ Google Ads Search brand campaign hoàn chỉnh dưới dạng DOCX. Bộ campaign này phải có campaign settings, geo targeting, brand ad groups, brand keywords, negative keywords, RSA headlines, RSA descriptions, display paths, sitelinks, callouts, structured snippets và implementation notes.
+Sau khi đã có DOCX campaign, bot tiếp tục sinh 5 biến thể ads bám campaign gốc. Mỗi biến thể có một góc khác nhau, ưu tiên các góc trust, official, platform, review hoặc app nhưng vẫn phải giữ compliance của ngành tài chính và Forex.
+5. Tóm tắt
+Để thuận tiện cho việc xác nhận nghiệp vụ, có thể hiểu toàn bộ workflow theo chuỗi logic rút gọn như sau:
+• Nhóm research tổng: case đi từ Tab 1 hoặc Tab 2 → bot research và validate → nếu thiếu field thì sang Research_Field_Thieu → nếu đủ điều kiện win thì sang Tab 3 → nếu tiềm năng thì sang Tab 4 → nếu không đạt thì loại.
+• Research_Field_Thieu có nhiệm vụ hỏi bổ sung thông tin, parse phản hồi và backfill về tab nguồn trước khi đánh giá lại.
+• Tab 3 là khu vực các case win chờ quyết định kinh doanh; Tab 4 là khu vực các case tiềm năng cần theo dõi thêm.
+• Trong bước Similarweb của Tab 1 và Tab 2, ngoài việc thu thập các field chính, bot còn quét toàn bộ các trường và page còn lại để AI viết cột đánh giá tổng quan.
+• Có thêm một luồng theo dõi đối thủ đã research ở Tab 1 và Tab 2 để cập nhật trạng thái dự án, theo dõi NQC/BQC còn chạy hay đã dừng, kiểm tra tín hiệu qua pay và tự ghi nhận đánh giá hoặc ghi chú bằng AI ngay trên cùng dòng dữ liệu.
+• Nhóm Forex: case đi vào Research Forex → bot chấm điểm và kết luận → nếu win forex thì sang Tab Win Forex → nếu forex tiềm năng thì sang Tab Forex Tiềm Năng → nếu không đạt thì dừng.
+• Tab Win Forex tập trung vào triển khai asset quảng cáo cho case mạnh; Tab Forex Tiềm Năng tập trung vào chuẩn bị sẵn campaign và ads cho case đáng chờ timing.
