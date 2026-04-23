@@ -79,9 +79,9 @@ if ([string]::IsNullOrWhiteSpace(($status -join ""))) {
   Write-Step "Committed changes."
 }
 
+$remoteNames = git remote
 $originExists = $false
-$originUrl = (git remote get-url origin 2>$null)
-if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace($originUrl)) {
+if ($LASTEXITCODE -eq 0 -and ($remoteNames -contains "origin")) {
   $originExists = $true
 }
 
